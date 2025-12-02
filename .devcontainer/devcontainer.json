@@ -32,6 +32,20 @@
     }
   },
   "forwardPorts": [8000, 5500],
+  "portsAttributes": {
+    "8000": {
+      "label": "Backend API",
+      "onAutoForward": "notify",
+      "visibility": "public",
+      "protocol": "http"
+    },
+    "5500": {
+      "label": "Frontend UI", 
+      "onAutoForward": "openPreview",
+      "visibility": "public",
+      "protocol": "http"
+    }
+  },
   "postCreateCommand": "pip install -r requirements.txt",
   "remoteUser": "vscode"
 }

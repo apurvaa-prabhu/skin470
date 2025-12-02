@@ -59,6 +59,65 @@
             background: #f0f2ff;
         }
 
+        .upload-options {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-bottom: 15px;
+        }
+
+        .webcam-container {
+            display: none;
+            margin: 20px auto;
+            max-width: 640px;
+        }
+
+        .webcam-container.active {
+            display: block;
+        }
+
+        #webcamVideo {
+            width: 100%;
+            border-radius: 10px;
+            background: #000;
+        }
+
+        #webcamCanvas {
+            display: none;
+        }
+
+        .webcam-controls {
+            margin-top: 15px;
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+        }
+
+        .btn-webcam {
+            background: #28a745;
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 25px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: 600;
+        }
+
+        .btn-webcam:hover {
+            background: #218838;
+            transform: translateY(-2px);
+        }
+
+        .btn-cancel {
+            background: #dc3545;
+        }
+
+        .btn-cancel:hover {
+            background: #c82333;
+        }
+
         .file-input-wrapper {
             position: relative;
             display: inline-block;
@@ -147,13 +206,117 @@
             border: 1px solid #dee2e6;
             border-radius: 10px;
             padding: 20px;
-            max-height: 500px;
+            max-height: 600px;
             overflow-y: auto;
-            font-family: 'Courier New', monospace;
-            font-size: 0.9em;
-            white-space: pre-wrap;
-            word-wrap: break-word;
             line-height: 1.6;
+        }
+
+        .success-banner {
+            background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+            color: white;
+            padding: 15px;
+            border-radius: 10px;
+            text-align: center;
+            font-weight: bold;
+            margin-bottom: 20px;
+        }
+
+        .score-section, .skin-age-section {
+            text-align: center;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+
+        .score-value, .age-value {
+            font-size: 3em;
+            font-weight: bold;
+            margin-top: 10px;
+        }
+
+        .concerns-section {
+            margin-top: 20px;
+        }
+
+        .concerns-section h3 {
+            color: #333;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #667eea;
+        }
+
+        .concern-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 15px;
+            gap: 10px;
+        }
+
+        .concern-name {
+            flex: 0 0 180px;
+            font-weight: 600;
+            color: #333;
+            text-transform: capitalize;
+        }
+
+        .concern-bar {
+            flex: 1;
+            height: 25px;
+            background: #e9ecef;
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        .concern-fill {
+            height: 100%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            transition: width 1s ease-in-out;
+        }
+
+        .concern-score {
+            flex: 0 0 60px;
+            text-align: right;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .metadata-section {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f8f9ff;
+            border-radius: 10px;
+            font-size: 0.9em;
+            color: #666;
+        }
+
+        .metadata-section p {
+            margin: 5px 0;
+        }
+
+        .raw-json {
+            margin-top: 20px;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            padding: 10px;
+        }
+
+        .raw-json summary {
+            cursor: pointer;
+            font-weight: 600;
+            color: #667eea;
+            padding: 5px;
+        }
+
+        .raw-json pre {
+            margin-top: 10px;
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 5px;
+            overflow-x: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 0.85em;
         }
 
         .loading {
@@ -202,17 +365,29 @@
 </head>
 <body>
     <div class="container">
-        <h1>🔬 SkinGPT Analyzer</h1>
-        <p class="subtitle">CS470 Project - Skin Condition Analysis</p>
+        <h1>🔬 AI Skin Analyzer</h1>
+        <p class="subtitle">CS470 Project - Local ResNet-50 Model | Non-Medical Cosmetic Analysis</p>
 
         <div class="upload-section">
-            <div class="file-input-wrapper">
-                <input type="file" id="imageInput" accept="image/*">
-                <label for="imageInput" class="file-input-label">
-                    📁 Choose Image
-                </label>
+            <div class="upload-options">
+                <button class="btn-webcam" id="useWebcamBtn">📷 Use Webcam</button>
+                <div class="file-input-wrapper">
+                    <input type="file" id="imageInput" accept="image/*">
+                    <label for="imageInput" class="file-input-label">
+                        📁 Choose Image
+                    </label>
+                </div>
             </div>
             <div class="file-name" id="fileName">No file chosen</div>
+
+            <div class="webcam-container" id="webcamContainer">
+                <video id="webcamVideo" autoplay playsinline></video>
+                <canvas id="webcamCanvas"></canvas>
+                <div class="webcam-controls">
+                    <button class="btn-webcam" id="captureBtn">📸 Capture Photo</button>
+                    <button class="btn-webcam btn-cancel" id="cancelWebcamBtn">❌ Cancel</button>
+                </div>
+            </div>
 
             <div id="imagePreview">
                 <img id="previewImg" src="" alt="Preview">
@@ -236,7 +411,7 @@
         </div>
 
         <div class="footer">
-            <p>CS470 Project | SkinGPT API Integration</p>
+            <p>CS470 Project | Local ResNet-50 AI Model | Non-Medical Cosmetic Analysis Only</p>
         </div>
     </div>
 
