@@ -1,20 +1,10 @@
+"""
+Utility functions for the skin analysis application.
+Note: Perfect Corp API functions have been removed as we now use local ResNet-50 model.
+"""
 import io
-import time
-import json
-import zipfile
-import requests
 from PIL import Image
-from typing import Dict, Any, Optional
-from app.config import (
-    PERFECT_CORP_API_KEY,
-    FILE_UPLOAD_ENDPOINT,
-    TASK_CREATE_ENDPOINT,
-    TASK_STATUS_ENDPOINT,
-    DEFAULT_SKIN_ACTIONS,
-    MAX_POLLING_ATTEMPTS,
-    POLLING_INTERVAL,
-    ENABLE_DEMO_FALLBACK
-)
+from typing import Dict, Any
 
 
 def validate_image(file_content: bytes) -> bool:
@@ -30,26 +20,31 @@ def validate_image(file_content: bytes) -> bool:
     try:
         img = Image.open(io.BytesIO(file_content))
         img.verify()
-        # Re-open to check dimensions
+        # Re-open to check if it can be loaded
         img = Image.open(io.BytesIO(file_content))
-        width, height = img.size
-        # SD Skincare: long side <= 1920, short side >= 480
-        long_side = max(width, height)
-        short_side = min(width, height)
-        return long_side <= 1920 and short_side >= 480
+        img.load()
+        return True
     except Exception:
         return False
 
 
-def get_api_headers() -> Dict[str, str]:
-    """Get API headers with authentication."""
+def format_error_response(message: str, status_code: int = 400) -> Dict[str, Any]:
+    """
+    Format error response in consistent structure.
+    
+    Args:
+        message: Error message
+        status_code: HTTP status code
+        
+    Returns:
+        Formatted error dictionary
+    """
     return {
-        "Authorization": f"Bearer {PERFECT_CORP_API_KEY}",
-        "Content-Type": "application/json"
+        "status": "error",
+        "message": message,
+        "code": status_code
     }
 
-
-def upload_file_to_perfect_corp(image_bytes: bytes, filename: str) -> Optional[str]:
     """
     Upload file to Perfect Corp and get file_id.
     
