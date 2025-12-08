@@ -2,6 +2,7 @@ import numpy as np
 from tensorflow.keras.models import load_model
 from tensorflow.keras.preprocessing import image
 from PIL import Image
+from app.model import analyze_image_bytes, get_attribute_probabilities
 import io
 
 # Load your trained model
