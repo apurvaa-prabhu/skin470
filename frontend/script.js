@@ -1,34 +1,10 @@
 // API Configuration
 // Try to detect backend port from environment or use default
-const getBackendPort = () => {
-    // Check if a port is specified in URL params (for testing)
-    const urlParams = new URLSearchParams(window.location.search);
-    const paramPort = urlParams.get('backendPort');
-    if (paramPort) return paramPort;
-    
-    // Use default port
-    return '8000';
-};
 
-const BACKEND_PORT = getBackendPort();
+// ✅ Local Flask backend
+const FINAL_API_URL = "http://127.0.0.1:5000";
+console.log("API URL:", FINAL_API_URL);
 
-// Use the current host but with configured backend port, or fallback to localhost
-const API_BASE_URL = window.location.hostname === 'localhost' 
-    ? `http://localhost:${BACKEND_PORT}`
-    : `${window.location.protocol}//${window.location.hostname.replace(/(-\d+)\./, `-${BACKEND_PORT}.`)}`;
-
-// Fallback: try relative path if Codespaces
-const getApiUrl = () => {
-    // In Codespaces, the backend should be accessible via the forwarded port
-    if (window.location.hostname.includes('github.dev') || window.location.hostname.includes('githubpreview.dev')) {
-        return window.location.origin.replace(/(-\d+)/, `-${BACKEND_PORT}`);
-    }
-    return API_BASE_URL;
-};
-
-const FINAL_API_URL = getApiUrl();
-console.log('Backend Port:', BACKEND_PORT);
-console.log('API URL:', FINAL_API_URL);
 
 // DOM Elements
 const imageInput = document.getElementById('imageInput');
@@ -183,7 +159,7 @@ async function analyzeImage() {
         formData.append('file', selectedFile);
         
         // Send request to backend
-        const response = await fetch(`${FINAL_API_URL}/analyze`, {
+        const response = await fetch(`${FINAL_API_URL}/predict`, {
             method: 'POST',
             body: formData
         });
@@ -207,31 +183,87 @@ async function analyzeImage() {
 
 // Display results
 function displayResults(data) {
-    let htmlOutput = '';
-    
-    if (data.status === 'success') {
-        htmlOutput += '<div class="success-banner">✅ Analysis Complete!</div>';
-        
-        // Check if this is the new local model format
-        if (data.analysis?.attributes && Array.isArray(data.analysis.attributes)) {
-            // NEW FORMAT: Local ResNet-50 model
-            htmlOutput += displayLocalModelResults(data);
-        } else {
-            // OLD FORMAT: Perfect Corp API (for backward compatibility)
-            htmlOutput += displayPerfectCorpResults(data);
-        }
-        
-    } else {
-        // Error or other status
-        htmlOutput = `<pre>${JSON.stringify(data, null, 2)}</pre>`;
+    // Expected from Flask MobileNetV2:
+    // {
+    //   predicted_class: string,
+    //   confidence: number (0-1),
+    //   probabilities: { [className]: number (0-1) }
+    // }
+
+    if (!data || !data.probabilities) {
+        resultsDiv.innerHTML = `
+          <div class="success-banner">⚠️ Unexpected response format</div>
+          <details class="raw-json" open>
+            <summary>Show Raw JSON Response</summary>
+            <pre>${JSON.stringify(data, null, 2)}</pre>
+          </details>
+        `;
+        resultsSection.style.display = 'block';
+        resultsSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        return;
     }
-    
+
+    const predicted = data.predicted_class || "Unknown";
+    const conf = (typeof data.confidence === "number") ? data.confidence : 0;
+
+    // Sort probabilities descending
+    const sorted = Object.entries(data.probabilities).sort((a, b) => b[1] - a[1]);
+
+    let htmlOutput = `<div class="success-banner">✅ Analysis Complete!</div>`;
+
+    // Top prediction
+    htmlOutput += `
+      <div class="score-section">
+        <h3>Top Prediction</h3>
+        <div class="score-value">${predicted} (${(conf * 100).toFixed(1)}%)</div>
+      </div>
+    `;
+
+    // Top 3
+    htmlOutput += `<div class="concerns-section"><h3>Top 3 Predictions</h3>`;
+    sorted.slice(0, 3).forEach(([label, prob]) => {
+        const percent = Math.round(prob * 100);
+        htmlOutput += `
+          <div class="concern-item">
+            <div class="concern-name">${label}${label === predicted ? ' ✓' : ''}</div>
+            <div class="concern-bar">
+              <div class="concern-fill" style="width: ${percent}%"></div>
+            </div>
+            <div class="concern-score">${percent}%</div>
+          </div>
+        `;
+    });
+    htmlOutput += `</div>`;
+
+    // All classes
+    htmlOutput += `<div class="concerns-section"><h3>All Classes (Softmax Probabilities)</h3>`;
+    sorted.forEach(([label, prob]) => {
+        const percent = Math.round(prob * 100);
+        htmlOutput += `
+          <div class="concern-item">
+            <div class="concern-name">${label}${label === predicted ? ' ✓' : ''}</div>
+            <div class="concern-bar">
+              <div class="concern-fill" style="width: ${percent}%"></div>
+            </div>
+            <div class="concern-score">${percent}%</div>
+          </div>
+        `;
+    });
+    htmlOutput += `</div>`;
+
+    // Raw JSON toggle
+    htmlOutput += `
+      <details class="raw-json">
+        <summary>Show Raw JSON Response</summary>
+        <pre>${JSON.stringify(data, null, 2)}</pre>
+      </details>
+    `;
+
     resultsDiv.innerHTML = htmlOutput;
     resultsSection.style.display = 'block';
-    
-    // Scroll to results
     resultsSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
+
 
 // Display results from local ResNet-50 model
 function displayLocalModelResults(data) {
@@ -468,13 +500,18 @@ async function checkBackendHealth() {
     try {
         const response = await fetch(`${FINAL_API_URL}/health`);
         if (response.ok) {
-            console.log('✅ Backend is running');
+            console.log("✅ Backend is running at", FINAL_API_URL);
+            hideError();   // CRITICAL: removes old warning text
+            return;
         }
+        throw new Error("Health endpoint not OK");
     } catch (error) {
-        console.warn('⚠️ Backend is not reachable. Please start the backend server.');
-        showError('Backend server is not running. Please start it with: uvicorn app.main:app --reload');
+        console.warn("⚠️ Backend not reachable:", error);
+        showError(`Backend server is not reachable at ${FINAL_API_URL}. Start Flask with: python app.py`);
     }
 }
+
+
 
 // Initialize
 checkBackendHealth();
